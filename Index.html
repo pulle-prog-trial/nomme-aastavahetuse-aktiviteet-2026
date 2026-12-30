@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nõmme 2026 Viktoriin-Rogain</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Sujuvad üleminekud */
+        .fade-in {
+            animation: fadeIn 0.25s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Päis -->
+    <header class="bg-emerald-800 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div>
+                <h1 class="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
+                    <span>🌲</span> Nõmme 2026 Rogain
+                </h1>
+                <p class="text-xs text-emerald-200">Nurme ja Põllu ristmik • 60 min • 12 punkti</p>
+            </div>
+            <div id="header-timer-badge" class="hidden bg-emerald-900/80 border border-emerald-600 px-3 py-1 rounded-full text-sm font-mono font-bold">
+                00:00
+            </div>
+        </div>
+        <!-- Navigatsioon -->
+        <div class="max-w-3xl mx-auto px-4 flex border-t border-emerald-700/60 text-sm font-medium">
+            <button id="tab-team" onclick="switchTab('team')" class="flex-1 py-2.5 text-center border-b-2 border-white text-white transition">
+                🧭 Meeskond & Punktid
+            </button>
+            <button id="tab-leaderboard" onclick="switchTab('leaderboard')" class="flex-1 py-2.5 text-center border-b-2 border-transparent text-emerald-200 hover:text-white transition">
+                🏆 Edetabel (<span id="leaderboard-count">0</span>)
+            </button>
+            <button id="tab-qr" onclick="switchTab('qr')" class="flex-1 py-2.5 text-center border-b-2 border-transparent text-emerald-200 hover:text-white transition">
+                📷 QR-info
+            </button>
+        </div>
+    </header>
+
+    <!-- Põhisisu -->
+    <main class="flex-1 max-w-3xl w-full mx-auto px-4 py-5 pb-20">
+
+        <!-- TEADE / MODAL (alert() asemel) -->
+        <div id="custom-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+            <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl fade-in">
+                <h3 id="modal-title" class="text-lg font-bold text-gray-900 mb-2">Kinnitus</h3>
+                <p id="modal-message" class="text-sm text-gray-600 mb-5"></p>
+                <div class="flex gap-3 justify-end">
+                    <button id="modal-cancel" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium text-sm transition">
+                        Tühista
+                    </button>
+                    <button id="modal-confirm" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm transition">
+                        Kinnita
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- VAADE 1: MEESKOND JA PUNKTID -->
+        <section id="view-team" class="fade-in space-y-5">
+
+            <!-- Registreerimine (kui meeskond pole veel loodud) -->
+            <div id="team-login-card" class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
+                <div class="w-12 h-12 bg-emerald-100 text-emerald-700 rounded-xl flex items-center justify-center text-2xl mb-4">
+                    🏃‍♂️
+                </div>
+                <h2 class="text-xl font-bold text-gray-900 mb-1">Alusta võistlust</h2>
+                <p class="text-sm text-gray-600 mb-5">
+                    Sisesta oma meeskonna nimi. Igas punktis saad vastuse sisestada vaid <strong>ühe korra</strong> (muutmisvõimaluseta) koos automaatse ajatempliga.
+                </p>
+                <form onsubmit="handleJoinTeam(event)" class="space-y-4">
+                    <div>
+                        <label for="team-name-input" class="block text-sm font-medium text-gray-700 mb-1">Meeskonna nimi</label>
+                        <input type="text" id="team-name-input" required maxlength="30" placeholder="nt. Nõmme-Kase"
+                            class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 outline-none text-base transition">
+                    </div>
+                    <button type="submit" class="w-full py-3.5 px-4 bg-emerald-700 hover:bg-emerald-800 active:scale-[0.99] text-white font-bold rounded-xl shadow-md transition">
+                        Liitu võistlusega
+                    </button>
+                </form>
+            </div>
+
+            <!-- Aktiivse meeskonna juhtpaneel -->
+            <div id="team-dashboard" class="hidden space-y-5">
+                
+                <!-- Meeskonna staatuse kaart -->
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div>
+                            <span class="text-xs uppercase tracking-wider font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">Meeskond</span>
+                            <h2 id="display-team-name" class="text-2xl font-extrabold text-gray-900 mt-1"></h2>
+                        </div>
+                        <button onclick="logoutTeam()" class="text-xs text-gray-400 hover:text-red-600 underline">
+                            Vaheta meeskonda
+                        </button>
+                    </div>
+
+                    <!-- Aja ja punktide ülevaade -->
+                    <div class="grid grid-cols-3 gap-3 mb-5">
+                        <div class="bg-gray-50 rounded-xl p-3 text-center border border-gray-100">
+                            <div class="text-xs text-gray-500 font-medium">Aeg</div>
+                            <div id="stat-time" class="text-lg sm:text-xl font-mono font-bold text-gray-900 mt-0.5">00:00</div>
+                        </div>
+                        <div class="bg-gray-50 rounded-xl p-3 text-center border border-gray-100">
+                            <div class="text-xs text-gray-500 font-medium">Läbitud</div>
+                            <div id="stat-visited" class="text-lg sm:text-xl font-bold text-emerald-700 mt-0.5">0 / 12</div>
+                        </div>
+                        <div class="bg-gray-50 rounded-xl p-3 text-center border border-gray-100">
+                            <div class="text-xs text-gray-500 font-medium">Skoor</div>
+                            <div id="stat-score" class="text-lg sm:text-xl font-bold text-indigo-700 mt-0.5">0 p</div>
+                        </div>
+                    </div>
+
+                    <!-- Kontrollaja hoiatus -->
+                    <div id="late-warning" class="hidden mb-4 bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm p-3 rounded-xl flex items-center gap-2">
+                        <span>⚠️</span>
+                        <span id="late-warning-text">Kontrollaeg (60 min) on ületatud!</span>
+                    </div>
+
+                    <!-- Stardi ja Finiši nupud -->
+                    <div class="flex gap-3">
+                        <button id="btn-start" onclick="confirmStart()" class="flex-1 py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                            <span>🏁</span> START
+                        </button>
+                        <button id="btn-finish" onclick="confirmFinish()" class="hidden flex-1 py-3.5 px-4 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                            <span>🛑</span> FINIŠ
+                        </button>
+                        <div id="finished-banner" class="hidden w-full bg-indigo-50 border border-indigo-200 text-indigo-900 rounded-xl p-3.5 text-center font-semibold text-sm">
+                            🎉 Võistlus lõpetatud! Tulemus on edetabelis.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Kontrollpunktide nimekiri -->
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-bold text-gray-800 text-base">Kontrollpunktid (vaba järjekord)</h3>
+                        <span class="text-xs text-gray-500">Iga õige: +1 p</span>
+                    </div>
+                    <div id="checkpoints-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- Genereeritakse JS-iga -->
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- VAADE 2: EDETABEL (STATBOARD) -->
+        <section id="view-leaderboard" class="hidden fade-in space-y-4">
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-gray-900">🏆 Live Edetabel</h2>
+                        <p class="text-xs text-gray-500">Reastatud lõpp-punktide ja seejärel aja järgi.</p>
+                    </div>
+                    <span class="text-xs bg-emerald-100 text-emerald-800 font-semibold px-2.5 py-1 rounded-full">
+                        Reaalajas
+                    </span>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-gray-200 text-xs text-gray-500 uppercase tracking-wider">
+                                <th class="py-2.5 pr-2">#</th>
+                                <th class="py-2.5 px-2">Meeskond</th>
+                                <th class="py-2.5 px-2 text-center">Punktid</th>
+                                <th class="py-2.5 px-2 text-center">Trahv</th>
+                                <th class="py-2.5 px-2 text-right">Aeg</th>
+                                <th class="py-2.5 pl-2 text-right">Staatus</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leaderboard-body" class="divide-y divide-gray-100 text-sm">
+                            <!-- Täidetakse JS-iga -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="leaderboard-empty" class="hidden text-center py-8 text-gray-400 text-sm">
+                    Ühtegi meeskonda pole veel startinud.
+                </div>
+            </div>
+        </section>
+
+        <!-- VAADE 3: QR-INFO -->
+        <section id="view-qr" class="hidden fade-in space-y-4">
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5">
+                <h2 class="text-xl font-bold text-gray-900 mb-2">📷 QR-koodide kasutamine rajal</h2>
+                <p class="text-sm text-gray-600 mb-4">
+                    Kui avaldad selle rakenduse veebilingina, saad igale kontrollpunktile genereerida unikaalse QR-koodi, lisades lingi lõppu <code class="bg-gray-100 px-1.5 py-0.5 rounded text-emerald-800">?kp=1</code> kuni <code class="bg-gray-100 px-1.5 py-0.5 rounded text-emerald-800">?kp=12</code>.
+                </p>
+                <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-sm text-emerald-900 space-y-2">
+                    <p><strong>Näide:</strong> Kui osaleja skaneerib punkti 3 QR-koodi (<code class="font-mono text-xs">.../rogain.html?kp=3</code>), avaneb rakendus otse <strong>Nõmme Rahu kiriku</strong> küsimuse juures.</p>
+                    <p class="text-xs text-emerald-700">Praegu on kõik vastused lukustatud ja salvestuvad automaatse ajatempliga, mis välistab hilisema muutmise.</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- KÜSIMUSE MODAL -->
+    <div id="question-modal" class="hidden fixed inset-0 bg-black/60 z-40 flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl fade-in max-h-[90vh] overflow-y-auto">
+            <div class="flex items-start justify-between gap-3 mb-3">
+                <div>
+                    <span id="q-modal-badge" class="text-xs font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">
+                        Punkt 1
+                    </span>
+                    <h3 id="q-modal-title" class="text-xl font-bold text-gray-900 mt-1.5"></h3>
+                    <p id="q-modal-address" class="text-xs text-gray-500"></p>
+                </div>
+                <button onclick="closeQuestionModal()" class="text-gray-400 hover:text-gray-600 p-1 text-xl leading-none">
+                    ✕
+                </button>
+            </div>
+
+            <div class="bg-gray-50 rounded-xl p-4 border border-gray-200 my-4">
+                <p id="q-modal-text" class="font-semibold text-gray-900 text-base leading-snug"></p>
+            </div>
+
+            <div id="q-modal-options" class="space-y-2.5 mb-5">
+                <!-- A, B, C valikud -->
+            </div>
+
+            <div id="q-modal-locked-info" class="hidden bg-indigo-50 border border-indigo-200 text-indigo-900 rounded-xl p-3 text-xs font-medium mb-4">
+                <!-- Näidatakse kui vastus on juba antud -->
+            </div>
+
+            <div class="flex justify-end gap-2">
+                <button onclick="closeQuestionModal()" class="px-4 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-sm transition">
+                    Sulge
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // --- 0. PILVEANDMEBAASI SEADISTUS (Reaalajas edetabel) ---
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'nomme-rogain-2026';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        let db = null;
+        let auth = null;
+        let cloudReady = false;
+
+        async function initCloud() {
+            if (!firebaseConfig) {
+                console.warn("Pilvekonfiguratsioon puudub – rakendus töötab kohalikus mälus.");
+                return;
+            }
+            try {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                cloudReady = true;
+                subscribeToTeams();
+            } catch (err) {
+                console.error("Pilveühenduse viga:", err);
+            }
+        }
+
+        function getTeamDocRef(teamName) {
+            // Loome ohutu dokumendi ID meeskonna nimest
+            const docId = teamName.toLowerCase().replace(/[^a-z0-9õäöü]/g, '_');
+            return doc(db, 'artifacts', appId, 'public', 'data', 'teams', docId);
+        }
+
+        async function saveTeamToCloud(team) {
+            if (!cloudReady || !auth.currentUser || !db) return;
+            try {
+                await setDoc(getTeamDocRef(team.name), team);
+            } catch (err) {
+                console.error("Meeskonna salvestamine pilve ebaõnnestus:", err);
+            }
+        }
+
+        function subscribeToTeams() {
+            if (!cloudReady || !auth.currentUser || !db) return;
+            const teamsCol = collection(db, 'artifacts', appId, 'public', 'data', 'teams');
+            onSnapshot(teamsCol, (snapshot) => {
+                const cloudTeams = [];
+                snapshot.forEach((docSnap) => {
+                    cloudTeams.push(docSnap.data());
+                });
+                teams = cloudTeams;
+                renderLeaderboard();
+                if (currentTeamName) {
+                    renderTeamView();
+                }
+            }, (error) => {
+                console.error("Reaalajas kuulamise viga:", error);
+            });
+        }
+
+        // --- 1. ANDMED: OTSE PDF-IST (Nomme_2026_viktoriin_rogain_kaardiga.pdf) ---
+        const CHECKPOINTS = [
+            {
+                id: 1,
+                name: "Nõmme tennisekeskus",
+                address: "Rahu 3",
+                question: "Millised kolm riiki võõrustasid 2026. aasta jalgpalli MM-i?",
+                options: { A: "USA, Kanada, Mehhiko", B: "Hispaania, Portugal, Maroko", C: "USA, Mehhiko, Brasiilia" },
+                correct: "A"
+            },
+            {
+                id: 2,
+                name: "Nõmme raamatukogu",
+                address: "Raudtee 68",
+                question: "Kes valiti 2. septembril 2026 Eesti presidendiks?",
+                options: { A: "Kersti Kaljulaid", B: "Ülle Madise", C: "Alar Karis" },
+                correct: "B"
+            },
+            {
+                id: 3,
+                name: "Nõmme Rahu kirik",
+                address: "Võsu 5",
+                question: "Kes võitis Eesti ainsa medali 2026. aasta taliolümpial?",
+                options: { A: "Kristjan Ilves", B: "Niina Petrõkina", C: "Henry Sildaru" },
+                correct: "C"
+            },
+            {
+                id: 4,
+                name: "Nõmme vaateplatvorm",
+                address: "suusahüppemäe juures",
+                question: "Mitu astronauti lendas Artemis II missioonil ümber Kuu?",
+                options: { A: "Kaks", B: "Neli", C: "Kuus" },
+                correct: "B"
+            },
+            {
+                id: 5,
+                name: "Glehni mälestussammas",
+                address: "Turu platsi lähedal",
+                question: "Milline ansambel esindas Eestit 2026. aasta Eurovisionil?",
+                options: { A: "Vanilla Ninja", B: "Terminaator", C: "5miinust" },
+                correct: "A"
+            },
+            {
+                id: 6,
+                name: "Nõmme turg",
+                address: "Turu plats 8",
+                question: "Milline riik võttis 1. jaanuaril 2026 kasutusele euro?",
+                options: { A: "Rumeenia", B: "Rootsi", C: "Bulgaaria" },
+                correct: "C"
+            },
+            {
+                id: 7,
+                name: "Nõmme kultuurikeskus",
+                address: "Turu plats 2",
+                question: "Milline riik võitis 2026. aasta Eurovisioni?",
+                options: { A: "Soome", B: "Bulgaaria", C: "Iisrael" },
+                correct: "B"
+            },
+            {
+                id: 8,
+                name: "Kergejõustikuklubi",
+                address: "Vana-Pärnu mnt 7",
+                question: "Milline koondis tuli 2026. aastal jalgpalli maailmameistriks?",
+                options: { A: "Hispaania", B: "Argentina", C: "Prantsusmaa" },
+                correct: "A"
+            },
+            {
+                id: 9,
+                name: "Nõmme muuseum",
+                address: "Jaama 18",
+                question: "Millised Itaalia linnad võõrustasid 2026. aasta taliolümpiat?",
+                options: { A: "Rooma ja Napoli", B: "Torino ja Veneetsia", C: "Milano ja Cortina" },
+                correct: "C"
+            },
+            {
+                id: 10,
+                name: "Nõmme Lunastaja kirik",
+                address: "Õie 10",
+                question: "Millises linnas toimus 2026. aasta Eurovision?",
+                options: { A: "Basel", B: "Viin", C: "Sofia" },
+                correct: "B"
+            },
+            {
+                id: 11,
+                name: "Nõmme linnaosa valitsus",
+                address: "Valdeku 13",
+                question: "Millise riigi presidendi võtsid USA väed 2026. aasta jaanuaris kinni?",
+                options: { A: "Venezuela", B: "Kuuba", C: "Colombia" },
+                correct: "A"
+            },
+            {
+                id: 12,
+                name: "Lõuna tänava park",
+                address: "Ravila 13",
+                question: "Millise haiguse tõttu kuulutas WHO 2026. aasta mais välja hädaolukorra?",
+                options: { A: "Mpox", B: "Koolera", C: "Ebola" },
+                correct: "C"
+            }
+        ];
+
+        // --- 2. RAKENDUSE OLEK (IN-MEMORY) ---
+        let teams = [
+            // Näidismeeskond, et edetabel poleks esialgu tühi
+            {
+                name: "Nõmme-Kase (näidis)",
+                startTime: Date.now() - 42 * 60 * 1000,
+                finishTime: Date.now() - 2 * 60 * 1000,
+                answers: {
+                    1: { choice: "A", correct: true, timestamp: "19:15:20" },
+                    2: { choice: "B", correct: true, timestamp: "19:21:05" },
+                    3: { choice: "C", correct: true, timestamp: "19:27:44" },
+                    4: { choice: "A", correct: false, timestamp: "19:33:12" },
+                    5: { choice: "A", correct: true, timestamp: "19:39:01" },
+                    6: { choice: "C", correct: true, timestamp: "19:45:18" },
+                    7: { choice: "B", correct: true, timestamp: "19:50:00" }
+                }
+            }
+        ];
+
+        // --- 2. RAKENDUSE OLEK ---
+        let teams = [];
+
+        let currentTeamName = null;
+        let timerInterval = null;
+        let modalConfirmCallback = null;
+
+        // Teeme funktsioonid globaalseks, et HTML onclick töötab ka type="module" korral
+        window.switchTab = switchTab;
+        window.handleJoinTeam = handleJoinTeam;
+        window.logoutTeam = logoutTeam;
+        window.confirmStart = confirmStart;
+        window.confirmFinish = confirmFinish;
+        window.openQuestionModal = openQuestionModal;
+        window.closeQuestionModal = closeQuestionModal;
+        window.closeModal = closeModal;
+
+        // --- 3. ABIFUNKTSIOONID ---
+        function getCurrentTeam() {
+            return teams.find(t => t.name === currentTeamName) || null;
+        }
+
+        function formatDuration(ms) {
+            if (ms < 0) ms = 0;
+            const totalSeconds = Math.floor(ms / 1000);
+            const mins = Math.floor(totalSeconds / 60);
+            const secs = totalSeconds % 60;
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        function calculateTeamStats(team) {
+            const answers = team.answers || {};
+            const visited = Object.keys(answers).length;
+            const rawScore = Object.values(answers).filter(a => a.correct).length;
+
+            let elapsedMs = 0;
+            if (team.startTime) {
+                const end = team.finishTime || Date.now();
+                elapsedMs = end - team.startTime;
+            }
+
+            // 60 min kontrollaeg, iga alanud 5 hilinetud minutit -1 p
+            const limitMs = 60 * 60 * 1000;
+            let penalty = 0;
+            if (elapsedMs > limitMs) {
+                const lateMinutes = (elapsedMs - limitMs) / (60 * 1000);
+                penalty = Math.ceil(lateMinutes / 5);
+            }
+
+            const finalScore = rawScore - penalty;
+            return { visited, rawScore, penalty, finalScore, elapsedMs };
+        }
+
+        function formatTimeNow() {
+            return new Date().toLocaleTimeString('et-EE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+
+        // --- 4. MODAL ---
+        function showModal(title, message, onConfirm, confirmText = "Kinnita") {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-message').textContent = message;
+            const confirmBtn = document.getElementById('modal-confirm');
+            confirmBtn.textContent = confirmText;
+            modalConfirmCallback = onConfirm;
+            confirmBtn.onclick = () => {
+                closeModal();
+                if (modalConfirmCallback) modalConfirmCallback();
+            };
+            document.getElementById('custom-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('custom-modal').classList.add('hidden');
+        }
+
+        // --- 5. NAVIGATSIOON ---
+        function switchTab(tab) {
+            ['team', 'leaderboard', 'qr'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`tab-${t}`);
+                btn.classList.remove('border-white', 'text-white');
+                btn.classList.add('border-transparent', 'text-emerald-200');
+            });
+            document.getElementById(`view-${tab}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-${tab}`);
+            activeBtn.classList.add('border-white', 'text-white');
+            activeBtn.classList.remove('border-transparent', 'text-emerald-200');
+
+            if (tab === 'leaderboard') renderLeaderboard();
+        }
+
+        // --- 6. MEESKONNA HALDUS ---
+        function handleJoinTeam(e) {
+            e.preventDefault();
+            const input = document.getElementById('team-name-input');
+            const name = input.value.trim();
+            if (!name) return;
+
+            let team = teams.find(t => t.name.toLowerCase() === name.toLowerCase());
+            if (!team) {
+                team = { name: name, startTime: null, finishTime: null, answers: {} };
+                teams.push(team);
+                saveTeamToCloud(team);
+            }
+            currentTeamName = team.name;
+            input.value = '';
+            renderTeamView();
+            renderLeaderboard();
+            checkUrlCheckpoint();
+        }
+
+        function logoutTeam() {
+            currentTeamName = null;
+            renderTeamView();
+        }
+
+        function confirmStart() {
+            const team = getCurrentTeam();
+            if (!team || team.startTime) return;
+            showModal(
+                "Käivita võistluskell?",
+                "Startides käivitub 60-minutiline kontrollaeg. Iga alanud 5 hilinenud minutit annab -1 punkti.",
+                () => {
+                    team.startTime = Date.now();
+                    saveTeamToCloud(team);
+                    renderTeamView();
+                    renderLeaderboard();
+                },
+                "Start!"
+            );
+        }
+
+        function confirmFinish() {
+            const team = getCurrentTeam();
+            if (!team || !team.startTime || team.finishTime) return;
+            showModal(
+                "Lõpeta võistlus?",
+                "Kas olete kindlasti tagasi finišis (Nurme ja Põllu ristmik)? Pärast kinnitamist aeg lukustub.",
+                () => {
+                    team.finishTime = Date.now();
+                    saveTeamToCloud(team);
+                    renderTeamView();
+                    renderLeaderboard();
+                },
+                "Kinnita Finiš"
+            );
+        }
+
+        // --- 7. KONTROLLPUNKTI KÜSIMUS ---
+        function openQuestionModal(kpId) {
+            const team = getCurrentTeam();
+            if (!team) return;
+            const kp = CHECKPOINTS.find(c => c.id === kpId);
+            if (!kp) return;
+
+            document.getElementById('q-modal-badge').textContent = `Punkt ${kp.id}`;
+            document.getElementById('q-modal-title').textContent = kp.name;
+            document.getElementById('q-modal-address').textContent = kp.address;
+            document.getElementById('q-modal-text').textContent = kp.question;
+
+            const optionsContainer = document.getElementById('q-modal-options');
+            const lockedInfo = document.getElementById('q-modal-locked-info');
+            optionsContainer.innerHTML = '';
+
+            const existingAnswer = team.answers[kp.id];
+
+            if (existingAnswer) {
+                lockedInfo.classList.remove('hidden');
+                lockedInfo.innerHTML = `🔒 Vastus lukustatud kell <strong>${existingAnswer.timestamp}</strong>. Teie valik: <strong>${existingAnswer.choice}</strong> (${existingAnswer.correct ? 'Õige +1p' : 'Vale 0p'}).`;
+            } else {
+                lockedInfo.classList.add('hidden');
+            }
+
+            ['A', 'B', 'C'].forEach(letter => {
+                const btn = document.createElement('button');
+                let styleClass = "bg-white hover:bg-emerald-50 border-gray-300 text-gray-800";
+                
+                if (existingAnswer) {
+                    btn.disabled = true;
+                    if (existingAnswer.choice === letter) {
+                        styleClass = existingAnswer.correct
+                            ? "bg-emerald-100 border-emerald-500 text-emerald-900 font-bold"
+                            : "bg-red-100 border-red-500 text-red-900 font-bold";
+                    } else {
+                        styleClass = "bg-gray-50 border-gray-200 text-gray-400";
+                    }
+                } else if (!team.startTime || team.finishTime) {
+                    btn.disabled = true;
+                    styleClass = "bg-gray-50 border-gray-200 text-gray-400 cursor-not-allowed";
+                }
+
+                btn.className = `w-full text-left px-4 py-3.5 rounded-xl border-2 transition flex items-center gap-3 ${styleClass}`;
+                btn.innerHTML = `<span class="w-7 h-7 rounded-full bg-gray-100 text-gray-800 font-bold flex items-center justify-center text-sm shrink-0">${letter}</span><span>${kp.options[letter]}</span>`;
+                
+                if (!existingAnswer && team.startTime && !team.finishTime) {
+                    btn.onclick = () => submitAnswer(kp.id, letter);
+                }
+                optionsContainer.appendChild(btn);
+            });
+
+            if (!team.startTime && !existingAnswer) {
+                lockedInfo.classList.remove('hidden');
+                lockedInfo.innerHTML = `⏳ Vajutage esmalt <strong>START</strong> nuppu, et saaksite vastuseid sisestada.`;
+            }
+
+            document.getElementById('question-modal').classList.remove('hidden');
+        }
+
+        function closeQuestionModal() {
+            document.getElementById('question-modal').classList.add('hidden');
+        }
+
+        function submitAnswer(kpId, letter) {
+            const team = getCurrentTeam();
+            const kp = CHECKPOINTS.find(c => c.id === kpId);
+            if (!team || !kp || team.answers[kpId]) return;
+
+            showModal(
+                `Kinnita vastus: ${letter}?`,
+                "Vastust ei saa pärast salvestamist enam muuta! Juurde salvestatakse täpne ajatempel.",
+                () => {
+                    team.answers[kpId] = {
+                        choice: letter,
+                        correct: letter === kp.correct,
+                        timestamp: formatTimeNow()
+                    };
+                    saveTeamToCloud(team);
+                    openQuestionModal(kpId); // Värskenda modaali lukustatud vaatega
+                    renderTeamView();
+                    renderLeaderboard();
+                },
+                "Salvesta ja lukusta"
+            );
+        }
+
+        // --- 8. VAADETE RENDERDAMINE ---
+        function renderTeamView() {
+            const team = getCurrentTeam();
+            const loginCard = document.getElementById('team-login-card');
+            const dashboard = document.getElementById('team-dashboard');
+            const headerBadge = document.getElementById('header-timer-badge');
+
+            if (!team) {
+                loginCard.classList.remove('hidden');
+                dashboard.classList.add('hidden');
+                headerBadge.classList.add('hidden');
+                return;
+            }
+
+            loginCard.classList.add('hidden');
+            dashboard.classList.remove('hidden');
+            headerBadge.classList.remove('hidden');
+
+            document.getElementById('display-team-name').textContent = team.name;
+            const stats = calculateTeamStats(team);
+
+            document.getElementById('stat-time').textContent = formatDuration(stats.elapsedMs);
+            headerBadge.textContent = formatDuration(stats.elapsedMs);
+            document.getElementById('stat-visited').textContent = `${stats.visited} / 12`;
+            document.getElementById('stat-score').textContent = `${stats.finalScore} p`;
+
+            const lateWarning = document.getElementById('late-warning');
+            if (stats.penalty > 0) {
+                lateWarning.classList.remove('hidden');
+                document.getElementById('late-warning-text').textContent = `Kontrollaeg (60 min) ületatud! Trahv: -${stats.penalty} p.`;
+            } else {
+                lateWarning.classList.add('hidden');
+            }
+
+            const btnStart = document.getElementById('btn-start');
+            const btnFinish = document.getElementById('btn-finish');
+            const finishedBanner = document.getElementById('finished-banner');
+
+            if (!team.startTime) {
+                btnStart.classList.remove('hidden');
+                btnFinish.classList.add('hidden');
+                finishedBanner.classList.add('hidden');
+            } else if (!team.finishTime) {
+                btnStart.classList.add('hidden');
+                btnFinish.classList.remove('hidden');
+                finishedBanner.classList.add('hidden');
+            } else {
+                btnStart.classList.add('hidden');
+                btnFinish.classList.add('hidden');
+                finishedBanner.classList.remove('hidden');
+            }
+
+            // Kontrollpunktide kaardid
+            const grid = document.getElementById('checkpoints-grid');
+            grid.innerHTML = '';
+            CHECKPOINTS.forEach(kp => {
+                const ans = team.answers[kp.id];
+                const card = document.createElement('button');
+                card.onclick = () => openQuestionModal(kp.id);
+
+                let statusBadge = `<span class="text-xs font-medium text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">Avamata</span>`;
+                let borderClass = "border-gray-200 hover:border-emerald-400";
+
+                if (ans) {
+                    borderClass = ans.correct ? "border-emerald-400 bg-emerald-50/40" : "border-red-300 bg-red-50/40";
+                    statusBadge = ans.correct
+                        ? `<span class="text-xs font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">✓ ${ans.choice} (${ans.timestamp})</span>`
+                        : `<span class="text-xs font-bold text-red-800 bg-red-100 px-2 py-0.5 rounded-full">✗ ${ans.choice} (${ans.timestamp})</span>`;
+                }
+
+                card.className = `bg-white text-left p-4 rounded-xl border-2 shadow-sm transition active:scale-[0.99] flex flex-col justify-between gap-2 ${borderClass}`;
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2 w-full">
+                        <span class="w-7 h-7 rounded-lg bg-emerald-800 text-white font-bold text-sm flex items-center justify-center shrink-0">${kp.id}</span>
+                        ${statusBadge}
+                    </div>
+                    <div>
+                        <div class="font-bold text-gray-900 text-sm">${kp.name}</div>
+                        <div class="text-xs text-gray-500">${kp.address}</div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function renderLeaderboard() {
+            const tbody = document.getElementById('leaderboard-body');
+            const emptyState = document.getElementById('leaderboard-empty');
+            document.getElementById('leaderboard-count').textContent = teams.length;
+
+            if (teams.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            const ranked = teams.map(t => ({
+                team: t,
+                stats: calculateTeamStats(t)
+            })).sort((a, b) => {
+                if (b.stats.finalScore !== a.stats.finalScore) return b.stats.finalScore - a.stats.finalScore;
+                return a.stats.elapsedMs - b.stats.elapsedMs;
+            });
+
+            tbody.innerHTML = '';
+            ranked.forEach((item, idx) => {
+                const { team, stats } = item;
+                let statusText = "Ootel";
+                let statusClass = "text-gray-500 bg-gray-100";
+                if (team.finishTime) {
+                    statusText = "Finišis";
+                    statusClass = "text-indigo-700 bg-indigo-50";
+                } else if (team.startTime) {
+                    statusText = "Rajal";
+                    statusClass = "text-emerald-700 bg-emerald-50";
+                }
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-gray-50 transition";
+                tr.innerHTML = `
+                    <td class="py-3 pr-2 font-bold text-gray-400">${idx + 1}.</td>
+                    <td class="py-3 px-2 font-bold text-gray-900">${team.name}</td>
+                    <td class="py-3 px-2 text-center font-extrabold text-emerald-700">${stats.finalScore} p <span class="text-[11px] font-normal text-gray-400">(${stats.visited}/12)</span></td>
+                    <td class="py-3 px-2 text-center text-red-600 font-medium">${stats.penalty > 0 ? '-' + stats.penalty : '0'}</td>
+                    <td class="py-3 px-2 text-right font-mono text-gray-700">${formatDuration(stats.elapsedMs)}</td>
+                    <td class="py-3 pl-2 text-right"><span class="text-xs font-semibold px-2 py-0.5 rounded-full ${statusClass}">${statusText}</span></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function checkUrlCheckpoint() {
+            const params = new URLSearchParams(window.location.search);
+            const kp = parseInt(params.get('kp'), 10);
+            if (kp >= 1 && kp <= 12 && getCurrentTeam()) {
+                openQuestionModal(kp);
+            }
+        }
+
+        // --- 9. KÄIVITAMINE ---
+        window.onload = function () {
+            initCloud();
+            renderTeamView();
+            renderLeaderboard();
+            timerInterval = setInterval(() => {
+                if (getCurrentTeam()) {
+                    const team = getCurrentTeam();
+                    if (team.startTime && !team.finishTime) {
+                        const stats = calculateTeamStats(team);
+                        document.getElementById('stat-time').textContent = formatDuration(stats.elapsedMs);
+                        document.getElementById('header-timer-badge').textContent = formatDuration(stats.elapsedMs);
+                    }
+                }
+            }, 1000);
+        };
+    </script>
+</body>
+</html>
