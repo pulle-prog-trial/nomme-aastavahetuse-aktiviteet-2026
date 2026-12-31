@@ -256,7 +256,15 @@
         import { getFirestore, doc, setDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'nomme-rogain-2026';
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const firebaseConfig = {
+    apiKey: "AIzaSyB7fhw3g2xeIq4CBgXYs_d7vRCTTxN061Y",
+    authDomain: "nomme-rogain-2026.firebaseapp.com",
+    projectId: "nomme-rogain-2026",
+    storageBucket: "nomme-rogain-2026.firebasestorage.app",
+    messagingSenderId: "377921298134",
+    appId: "1:377921298134:web:bb77a5cdce43af1741f377",
+    measurementId: "G-YVFPXWBTBN"
+};
         let db = null;
         let auth = null;
         let cloudReady = false;
